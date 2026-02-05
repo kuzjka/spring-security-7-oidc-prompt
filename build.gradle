@@ -1,7 +1,7 @@
 plugins {
   id 'java'
   id 'io.spring.dependency-management' version '1.1.7'
-  id 'org.springframework.boot' version '4.0.2'
+  id 'org.springframework.boot' version '3.5.10'
 }
 
 repositories {
@@ -9,12 +9,12 @@ repositories {
 }
 
 dependencies {
-  implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+  implementation 'org.springframework.boot:spring-boot-starter-web'
   implementation 'org.springframework.boot:spring-boot-starter-security'
-  implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-authorization-server'
+  implementation 'org.springframework.boot:spring-boot-starter-oauth2-authorization-server'
 
-  testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
-  testImplementation 'org.springframework.boot:spring-boot-starter-webflux-test'
+  testImplementation 'org.springframework.boot:spring-boot-starter-test'
+  testImplementation 'org.springframework.boot:spring-boot-starter-webflux'
 }
 
 test {
