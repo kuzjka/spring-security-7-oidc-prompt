@@ -8,6 +8,7 @@ import com.nimbusds.jose.proc.SecurityContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -17,11 +18,16 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.server.authorization.client.InMemoryRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -33,22 +39,20 @@ import java.util.UUID;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-    /*
-     * SecurityFilterChain config from
-     * https://docs.spring.io/spring-security/reference/servlet/oauth2/authorization-server/getting-started.html#oauth2AuthorizationServer-defining-required-components
-     */
 
     @Bean
     @Order(1)
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthorizationServerSettings authServerSettings) {
         http
                 .oauth2AuthorizationServer((authorizationServer) -> {
                     http.securityMatcher(authorizationServer.getEndpointsMatcher());
                     authorizationServer
                             .oidc(Customizer.withDefaults());	// Enable OpenID Connect 1.0
+
                 })
                 .authorizeHttpRequests((authorize) ->
                         authorize
+                                .requestMatchers(createOidcPromptNoneMatcher(authServerSettings)).permitAll()
                                 .anyRequest().authenticated()
                 )
                 // Redirect to the login page when not authenticated from the
@@ -118,5 +122,19 @@ public class SecurityConfig {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("RSA is not supported by the system", e);
         }
+    }
+
+    private static RequestMatcher createOidcPromptNoneMatcher(AuthorizationServerSettings authServerSettings) {
+        String authorizationEndpointUri = authServerSettings.getAuthorizationEndpoint();
+        RequestMatcher authorizationRequestGetMatcher = PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.GET, authorizationEndpointUri);
+        RequestMatcher authorizationRequestPostMatcher = PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, authorizationEndpointUri);
+        RequestMatcher oidcPromptNoneMatcher = request ->
+                "none".equals(request.getParameter("prompt"));
+        return new AndRequestMatcher(
+                new OrRequestMatcher(authorizationRequestGetMatcher, authorizationRequestPostMatcher),
+                oidcPromptNoneMatcher
+        );
     }
 }
