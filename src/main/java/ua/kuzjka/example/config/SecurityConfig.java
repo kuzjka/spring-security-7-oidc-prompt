@@ -5,6 +5,7 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import jakarta.servlet.Filter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -17,11 +18,14 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.server.authorization.client.InMemoryRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+import ua.kuzjka.example.filter.OidcPromptNoneExceptionTranslationFilter;
 
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -33,20 +37,17 @@ import java.util.UUID;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-    /*
-     * SecurityFilterChain config from
-     * https://docs.spring.io/spring-security/reference/servlet/oauth2/authorization-server/getting-started.html#oauth2AuthorizationServer-defining-required-components
-     */
 
     @Bean
     @Order(1)
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthorizationServerSettings authServerSettings) {
         http
                 .oauth2AuthorizationServer((authorizationServer) -> {
                     http.securityMatcher(authorizationServer.getEndpointsMatcher());
                     authorizationServer
                             .oidc(Customizer.withDefaults());	// Enable OpenID Connect 1.0
                 })
+                .addFilterBefore(oidcPromptNoneFilter(authServerSettings), AuthorizationFilter.class)
                 .authorizeHttpRequests((authorize) ->
                         authorize
                                 .anyRequest().authenticated()
@@ -108,6 +109,11 @@ public class SecurityConfig {
         JWKSet jwkSet = new JWKSet(rsaKey);
 
         return new ImmutableJWKSet<>(jwkSet);
+    }
+
+    private Filter oidcPromptNoneFilter(AuthorizationServerSettings settings) {
+        String authorizationEndpointUri = settings.getAuthorizationEndpoint();
+        return new OidcPromptNoneExceptionTranslationFilter(authorizationEndpointUri);
     }
 
     private KeyPair generateKeyPair() {
